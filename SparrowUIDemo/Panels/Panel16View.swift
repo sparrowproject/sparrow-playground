@@ -18,6 +18,8 @@ struct Panel16View: PanelView {
           .alignment(.center)
 
         Group {
+          // These should render the same.
+
           Symbol(source: Self.grid)
             .tintColor(.blue)
             .alignment(.top)
