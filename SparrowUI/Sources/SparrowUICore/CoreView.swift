@@ -535,6 +535,10 @@ open class CoreView {
     availableSizeObservers.append(observer)
   }
 
+  public func observeVisibility(_ observer: @MainActor @escaping (Bool) -> Void) {
+    visibilityObservers.append(observer)
+  }
+
   public func onChange<Value>(
     of expression: @MainActor @escaping () -> Value,
     perform work: @MainActor @escaping (Value) -> Void,
@@ -563,17 +567,17 @@ open class CoreView {
     )
   }
 
-  public func onAppear(perform work: @escaping @MainActor () -> Void) {
-    onChange(
-      of: { [state] in state.effectiveVisible },
-      performDeferred: {
-        if $0 {
-          work()
-        }
-      },
-      cancellable: false,
-    )
-  }
+  // public func onAppear(perform work: @escaping @MainActor () -> Void) {
+  //   onChange(
+  //     of: { [state] in state.effectiveVisible },
+  //     performDeferred: {
+  //       if $0 {
+  //         work()
+  //       }
+  //     },
+  //     cancellable: false,
+  //   )
+  // }
 
   var animation: CoreViewAnimation? {
     guard suppressAnimationsCounter == 0 else { return nil }
@@ -631,6 +635,12 @@ open class CoreView {
     }
   }
 
+  func visibilityChanged(value: Bool) {
+    for observer in visibilityObservers {
+      observer(value)
+    }
+  }
+
   #if os(Windows)
   func configureVisual(_: SpriteVisual) {}
   func configureDropShadow(_: DropShadow) {}
@@ -650,6 +660,7 @@ open class CoreView {
   private var cancellationToken = CancellationToken()
   private var sizeObservers = [(CGSize) -> Void]()
   private var availableSizeObservers = [(CGSize) -> Void]()
+  private var visibilityObservers = [(Bool) -> Void]()
 
   #if os(Windows)
   private var contentVisual: SpriteVisual?
@@ -993,6 +1004,8 @@ open class CoreView {
       } else {
         cancellationToken.isCancelled = true
       }
+
+      visibilityChanged(value: _visible)
     }
   }
 
