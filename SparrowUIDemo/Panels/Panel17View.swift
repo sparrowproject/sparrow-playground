@@ -10,22 +10,19 @@ struct Panel17View: PanelView {
         .onPointerDown {
           withAnimation {
             models.append(.init())
+            print(">>> models.count: \(models.count)")
           }
         }
 
       Group { geom in
         Repeated(0..<models.count, id: \.self) { index in
-          Group {
-            itemView
-              .width(intendedItemWidth(for: geom))
-              .alignment(.leading)
-          }
-          .clipped()
-          .offset(x: itemOffset(for: geom, at: index))
-          .width(itemWidth(for: geom, at: index))
-          .onAppear {
-            models[index].isExpanded = true
-          }
+          itemView
+            .offset(x: itemOffset(for: geom, at: index))
+            .width(itemWidth(for: geom, at: index))
+            .onAppear {
+              print(">>> item appeared at index: \(index)")
+              models[index].isExpanded = true
+            }
         }
       }
       .height(40)

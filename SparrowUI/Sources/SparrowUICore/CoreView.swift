@@ -21,8 +21,6 @@ open class CoreView {
     // This one is special and not part of `bindState` since it controls whether we are
     // observing other state.
     bind({ [state] in state.effectiveVisible }, to: \CoreView._visible, cancellable: false)
-
-    bindState()
   }
 
   @MainActor deinit {
@@ -396,6 +394,10 @@ open class CoreView {
       .init(width: effectiveWidth, height: effectiveHeight)
     }
 
+    var effectiveFrame: CGRect {
+      .init(origin: effectivePosition, size: effectiveSize)
+    }
+
     var availableWidth: CGFloat {
       if let containerWidth {
         containerWidth
@@ -461,14 +463,21 @@ open class CoreView {
   }
 
   func bindState() {
-    cancellationToken.isCancelled = true
-    cancellationToken = .init()
+    // Order is critical here!
+    // E.g., effective position depends on effective size, which depends on available size.
+
+    bind({ [state] in state.availableSize }, to: \CoreView._availableSize)
+
+    bind({ [state] in state.computeEffectiveWidth() }, to: \CoreView.state.effectiveWidth)
+    bind({ [state] in state.computeEffectiveHeight() }, to: \CoreView.state.effectiveHeight)
+
+    bind({ [state] in state.computeEffectivePositionX() }, to: \CoreView.state.effectivePositionX)
+    bind({ [state] in state.computeEffectivePositionY() }, to: \CoreView.state.effectivePositionY)
+
+    bind({ [state] in state.effectiveFrame }, to: \CoreView._frame)
 
     bind({ [state] in state.effectiveSubviews }, to: \CoreView._subviews)
     bind({ [state] in state.mask() }, to: \CoreView._mask)
-    bind({ [state] in state.effectivePosition }, to: \CoreView._position)
-    bind({ [state] in state.effectiveSize }, to: \CoreView._size)
-    bind({ [state] in state.availableSize }, to: \CoreView._availableSize)
     bind({ [state] in state.opacity() }, to: \CoreView._opacity)
     bind({ [state] in state.scale() }, to: \CoreView._scale)
     bind({ [state] in state.shadow() }, to: \CoreView._shadow)
@@ -477,21 +486,16 @@ open class CoreView {
     bind({ [state] in state.allowsHitTesting() }, to: \CoreView._allowsHitTesting)
     bind({ [state] in state.acceptsFocus() }, to: \CoreView._acceptsFocus)
     bind({ [state] in state.cursor() }, to: \CoreView._cursor)
-
-    bind({ [state] in state.computeEffectivePositionX() }, to: \CoreView.state.effectivePositionX)
-    bind({ [state] in state.computeEffectivePositionY() }, to: \CoreView.state.effectivePositionY)
-    bind({ [state] in state.computeEffectiveWidth() }, to: \CoreView.state.effectiveWidth)
-    bind({ [state] in state.computeEffectiveHeight() }, to: \CoreView.state.effectiveHeight)
   }
 
   public func hitTest(at location: CGPoint, matchingAnyOf properties: HitTestProperty) -> CoreView? {
     guard _opacity != 0, _visible, _allowsHitTesting else { return nil }
 
     let locationInSelf = CGPoint(
-      x: location.x - _position.x,
-      y: location.y - _position.y,
+      x: location.x - _frame.origin.x,
+      y: location.y - _frame.origin.y,
     )
-    guard _size.contains(locationInSelf) else { return nil }
+    guard _frame.size.contains(locationInSelf) else { return nil }
 
     // TODO: Should this consider z-index? Should this perform visual hit testing?
     for subview in _subviews.reversed() {
@@ -511,10 +515,10 @@ open class CoreView {
     guard _opacity != 0, _visible, _allowsHitTesting else { return }
 
     let locationInSelf = CGPoint(
-      x: location.x - _position.x,
-      y: location.y - _position.y,
+      x: location.x - _frame.origin.x,
+      y: location.y - _frame.origin.y,
     )
-    guard _size.contains(locationInSelf) else { return }
+    guard _frame.size.contains(locationInSelf) else { return }
 
     // Generate a z-ordered array of results, starting w/ top-most.
 
@@ -553,34 +557,8 @@ open class CoreView {
     )
   }
 
-  public func onChange<Value>(
-    of expression: @MainActor @escaping () -> Value,
-    performDeferred work: @MainActor @escaping (Value) -> Void,
-    cancellable: Bool,
-  ) {
-    context.scheduler.onChange(
-      of: expression,
-      performDeferred: work,
-      cancelWhen: { [weak self, cancellationToken] in
-        self == nil || (cancellable && cancellationToken.isCancelled)
-      }
-    )
-  }
-
-  // public func onAppear(perform work: @escaping @MainActor () -> Void) {
-  //   onChange(
-  //     of: { [state] in state.effectiveVisible },
-  //     performDeferred: {
-  //       if $0 {
-  //         work()
-  //       }
-  //     },
-  //     cancellable: false,
-  //   )
-  // }
-
   var animation: CoreViewAnimation? {
-    guard suppressAnimationsCounter == 0 else { return nil }
+    guard _visible, suppressAnimationsCounter == 0 else { return nil }
     return context.scheduler.animationInstance?.animation
   }
 
@@ -589,6 +567,9 @@ open class CoreView {
     to member: Member,
     cancellable: Bool = true,
   ) where Member: ReferenceWritableKeyPath<SelfType, Value> {
+    // TODO: Refactor `onChange` to have a mode where it synchronously applies the current
+    // state, and only queues up work for future changes.
+    (self as! SelfType)[keyPath: member] = expression()
     onChange(
       of: expression,
       perform: { [weak self] latestValue in
@@ -602,20 +583,11 @@ open class CoreView {
   func setSuperview(_ superview: CoreView?) {
     guard superview !== self.superview else { return }
 
-    // Order of operations here is pretty subtle. By scheduling this suppression before
-    // updating `containerState`, we effectively schedule `onAppear` to run after we
-    // have resumed animations. This way an `onAppear` handler can change state and have
-    // that be driven with animations. (Any other scheduled initial state will be applied
-    // normally as non-deferred updates, which is also important for animations so the
-    // initial state is set properly.)
     if let superview {
       self.superview = superview
-      context.scheduler.scheduleDeferredUpdate { [weak self] in
-        self?.suppressAnimationsCounter -= 1
-      }
+      // NOTE: Assigning `containerState` can trigger `_visible` being set to true.
       state.containerState = superview.state
     } else {
-      suppressAnimationsCounter += 1
       self.superview = nil
       state.containerState = nil
       subviews = { [] } // Break cycles. TODO: Investigate if there is a better approach!
@@ -701,7 +673,7 @@ open class CoreView {
   private var _mask: CoreView? {
     didSet {
       guard _mask != oldValue else { return }
-
+      
       oldValue?.setSuperview(nil)
 
       // Set the mask as a child of this view. This way it tracks the size of this view, etc.
@@ -759,9 +731,50 @@ open class CoreView {
     }
   }
 
+  private var _frame: CGRect = .zero {
+    didSet {
+      guard _frame != oldValue else { return }
+
+      #if os(macOS)
+      let position = CGPoint(
+        x: _frame.origin.x + _frame.width * layer.anchorPoint.x,
+        y: _frame.origin.y + _frame.height * layer.anchorPoint.y,
+      )
+
+      if let animation {
+        layer.add(with(animation.toBasicAnimation()) {
+          $0.fromValue = layer.presentation()?.bounds.size ?? layer.bounds.size
+          $0.toValue = _frame.size
+          $0.keyPath = "bounds.size"
+        }, forKey: "bounds.size")
+
+        layer.add(with(animation.toBasicAnimation()) {
+          $0.fromValue = layer.presentation()?.position ?? layer.position
+          $0.toValue = position
+          $0.keyPath = "position"
+        }, forKey: "position")
+      }
+
+      layer.bounds.size = _frame.size
+      layer.position = position
+      #elseif os(Windows)
+
+      // XXX
+
+      #endif
+
+      if _frame.size != oldValue.size {
+        sizeChanged(value: _frame.size)
+      }
+    }
+  }
+
+  /*
   private var _position: CGPoint = .zero {
     didSet {
       guard _position != oldValue else { return }
+
+      print(">>> \(ObjectIdentifier(self)): didSet _position: \(_position), from: \(oldValue), with animation: \(animation != nil)")
 
       #if os(macOS)
       // CALayer.position is relative to CALayer.anchorPoint, but _position is relative
@@ -798,6 +811,8 @@ open class CoreView {
   private var _size: CGSize = .zero {
     didSet {
       guard _size != oldValue else { return }
+
+      print(">>> \(ObjectIdentifier(self)): didSet _size: \(_size), from: \(oldValue), with animation: \(animation != nil)")
 
       #if os(macOS)
       let position = CGPoint(
@@ -857,6 +872,7 @@ open class CoreView {
       sizeChanged(value: _size)
     }
   }
+  */
 
   private var _availableSize: CGSize = .zero {
     didSet {
@@ -965,7 +981,7 @@ open class CoreView {
   }
 
   // This starts out positive to be balanced in `setSuperview`.
-  private var suppressAnimationsCounter = 1
+  private var suppressAnimationsCounter = 0
 
   private var _allowsAnimation = true {
     didSet {
@@ -988,7 +1004,7 @@ open class CoreView {
     }
   }
 
-  private var _visible = true {
+  private var _visible = false {
     didSet {
       guard _visible != oldValue else { return }
 
@@ -999,10 +1015,13 @@ open class CoreView {
       visual.isVisible = _visible
       #endif
 
+      cancellationToken.isCancelled = true
+
       if _visible {
+        suppressAnimationsCounter += 1
+        cancellationToken = .init()
         bindState()
-      } else {
-        cancellationToken.isCancelled = true
+        suppressAnimationsCounter -= 1
       }
 
       visibilityChanged(value: _visible)

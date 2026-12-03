@@ -38,6 +38,7 @@ struct Panel4View: PanelView {
       Text(text)
         .font(.system(size: 12))
         .alignment(.leading)
+        .onChange(of: text) { print(">>> text: \"\($0)\"") }
     }
     .height(Metrics.rowHeight)
   }

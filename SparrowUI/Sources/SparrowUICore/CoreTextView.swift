@@ -87,15 +87,13 @@ open class CoreTextView: CoreView {
   }
 
   override func bindState() {
-    super.bindState()
-
     bind({ [state = textState] in state.effectiveString }, to: \CoreTextView._string)
     bind({ [state = textState] in state.effectiveFont }, to: \CoreTextView._font)
     bind({ [state = textState] in state.effectiveForegroundColor }, to: \CoreTextView._foregroundColor)
-
     bind({ [state = textState] in state.computeIntrinsicSize() }, to: \CoreView.state.intrinsicSize)
-
     bind({ [context] in context.backingScaleFactor }, to: \CoreTextView._backingScaleFactor)
+ 
+    super.bindState()
   }
 
   private var renderTextPending = false
@@ -107,7 +105,6 @@ open class CoreTextView: CoreView {
       #if os(macOS)
       textLayer.text = _string
       #elseif os(Windows)
-      // print(">>> _string value changed, from: \(oldValue), to: \(_string)")
       cachedLineBuilder = nil
       #endif
       scheduleRenderText()
@@ -121,7 +118,6 @@ open class CoreTextView: CoreView {
       #if os(macOS)
       textLayer.font = _font
       #elseif os(Windows)
-      // print(">>> _font value changed")
       cachedLineBuilder = nil
       #endif
       scheduleRenderText()
@@ -135,7 +131,7 @@ open class CoreTextView: CoreView {
       #if os(macOS)
       textLayer.foregroundColor = _foregroundColor
       #elseif os(Windows)
-      // print(">>> _foregroundColor value changed")
+      // TODO!
       #endif
       scheduleRenderText()
     }
@@ -147,6 +143,7 @@ open class CoreTextView: CoreView {
       #if os(macOS)
       textLayer.backingScaleFactor = _backingScaleFactor
       #elseif os(Windows)
+      // TODO: Anything to do here?
       #endif
       scheduleRenderText()
     }
@@ -155,7 +152,7 @@ open class CoreTextView: CoreView {
   private func scheduleRenderText() {
     guard !renderTextPending else { return }
     renderTextPending = true
-    context.scheduler.scheduleDeferredUpdate { [weak self] in
+    context.scheduler.scheduleUpdate { [weak self] in
       guard let self else { return }
       renderTextPending = false
       renderText()

@@ -40,6 +40,7 @@ final class AppViewModel {
     .init { Panel15View() },
     .init { Panel16View() },
     .init { Panel17View() },
+    .init { Panel18View() },
   ]
 
   var sidebarWidth: CGFloat = 200

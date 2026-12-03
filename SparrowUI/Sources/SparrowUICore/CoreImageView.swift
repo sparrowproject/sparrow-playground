@@ -42,16 +42,20 @@ public final class CoreImageView: CoreView {
   }
 
   override func bindState() {
-    super.bindState()
-
+    // This can have the side-effect of setting intrinsic size, so it needs to happen before
+    // binding effective size.
     bind({ [state = imageState] in state.source() }, to: \CoreImageView._source)
+
     bind({ [state = imageState] in state.resizable() }, to: \CoreImageView._resizable)
     bind({ [state = imageState] in state.tintColor() }, to: \CoreImageView._tintColor)
-    bind({ [state] in state.effectiveSize }, to: \CoreImageView._renderSize)
 
     #if os(Windows)
     bind({ [context] in context.backingScaleFactor }, to: \CoreImageView._backingScaleFactor)
     #endif
+
+    super.bindState()
+
+    bind({ [state] in state.effectiveSize }, to: \CoreImageView._renderSize)
   }
 
   #if os(macOS)

@@ -32,14 +32,8 @@ public final class CoreScheduler {
     scheduleUpdateTaskIfNeeded()
   }
 
-  public func scheduleDeferredUpdate(perform work: @MainActor @escaping () -> Void) {
-    let workItem = WorkItem(animationInstance: Self.currentAnimationInstance(), work: work)
-    deferredUpdateQueue.append(workItem)
-    scheduleUpdateTaskIfNeeded()
-  }
-
   public func flushUpdates() {
-    guard !updateQueue.isEmpty || !deferredUpdateQueue.isEmpty else { return }
+    guard !updateQueue.isEmpty else { return }
 
     defer { animationInstance = nil }
 
@@ -60,21 +54,11 @@ public final class CoreScheduler {
       }
     }
 
-    // Wait for all work to be completed. Note, deferred work can queue normal work, so this
-    // outer loop is needed to ensure all work completes within the same transaction.
-    // TODO: Consider if this is something we want to explicitly disallow.
-    while !updateQueue.isEmpty || !deferredUpdateQueue.isEmpty {
-      while !updateQueue.isEmpty {
-        let items = updateQueue
-        updateQueue = []
-        processWorkItems(items)
-      }
-
-      while !deferredUpdateQueue.isEmpty {
-        let items = deferredUpdateQueue
-        deferredUpdateQueue = []
-        processWorkItems(items)
-      }
+    // Wait for all work to be completed.
+    while !updateQueue.isEmpty {
+      let items = updateQueue
+      updateQueue = []
+      processWorkItems(items)
     }
 
     for observer in updateObservers {
@@ -101,7 +85,6 @@ public final class CoreScheduler {
 
   private var updateTask: Task<Void, Never>?
   private var updateQueue: [WorkItem] = []
-  private var deferredUpdateQueue: [WorkItem] = []
   private var updateObservers = [() -> Void]()
 
   private func scheduleUpdateTaskIfNeeded() {
@@ -125,23 +108,6 @@ extension CoreScheduler {
       }
     }
     scheduleUpdate { [weak self] in
-      guard self != nil, !shouldCancel() else { return }
-      let latestValue = withObservationTracking(expression, onChange: rebind)
-      work(latestValue)
-    }
-  }
-
-  public func onChange<Value>(
-    of expression: @MainActor @escaping () -> Value,
-    performDeferred work: @MainActor @escaping (Value) -> Void,
-    cancelWhen shouldCancel: @MainActor @escaping () -> Bool,
-  ) {
-    let rebind = { @Sendable [weak self] () -> Void in
-      Task<Void, Never>.immediate { @MainActor [weak self] in
-        self?.onChange(of: expression, performDeferred: work, cancelWhen: shouldCancel)
-      }
-    }
-    scheduleDeferredUpdate { [weak self] in
       guard self != nil, !shouldCancel() else { return }
       let latestValue = withObservationTracking(expression, onChange: rebind)
       work(latestValue)

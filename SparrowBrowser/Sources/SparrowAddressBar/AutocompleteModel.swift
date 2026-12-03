@@ -24,7 +24,7 @@ final class AutocompleteModel {
   }
 
   func handleEditorChange(value: String, selection: Range<String.Index>?) -> [Action] {
-    guard hasInitialEditorState else { return [] }
+    guard hasInitialEditorState else { return [.clearSuggestions] }
 
     let (value, selection) = Self.normalizeInput(value: value, selection: selection)
     guard value != editorString || selection != editorSelection else { return [] }
@@ -71,7 +71,7 @@ final class AutocompleteModel {
   }
 
   func handleSuggestionChange(value: String?, selection: Range<String.Index>?) -> [Action] {
-    guard hasInitialEditorState else { return [] }
+    guard hasInitialEditorState else { return [.clearSuggestions] }
     guard value != suggestionString || selection != suggestionSelection else { return [] }
 
     // Nothing to do if the editor already reflects these values.

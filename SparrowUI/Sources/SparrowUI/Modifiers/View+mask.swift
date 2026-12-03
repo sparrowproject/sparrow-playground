@@ -18,8 +18,7 @@ extension _MaskModifier: ViewModifier {
 extension _MaskModifier: PrimitiveViewModifier {
   func apply(to view: CoreView) {
     let context = view.context
-    view.mask = {
-      ViewBuilder(content: mask()).buildView(context: context)
-    }
+    let maskView = ViewBuilder(content: mask()).buildView(context: context)
+    view.mask = { maskView }
   }
 }

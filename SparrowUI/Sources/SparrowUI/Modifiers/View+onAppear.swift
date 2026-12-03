@@ -20,6 +20,11 @@ extension _OnAppearModifier: ViewModifier {
 
 extension _OnAppearModifier: PrimitiveViewModifier {
   func apply(to view: CoreView) {
-    view.onAppear(perform: work)
+    let scheduler = view.context.scheduler
+    view.observeVisibility { visible in
+      if visible {
+        scheduler.scheduleUpdate(perform: work)
+      }
+    }
   }
 }
