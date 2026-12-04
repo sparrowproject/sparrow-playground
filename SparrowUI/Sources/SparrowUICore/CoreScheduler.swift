@@ -113,4 +113,21 @@ extension CoreScheduler {
       work(latestValue)
     }
   }
+
+  public func bind<Value>(
+    _ expression: @MainActor @escaping () -> Value,
+    to sink: @MainActor @escaping (Value) -> Void,
+    cancelWhen shouldCancel: @MainActor @escaping () -> Bool,
+  ) {
+    let rebind = { @Sendable [weak self] () -> Void in
+      Task<Void, Never>.immediate { @MainActor [weak self] in
+        self?.scheduleUpdate { @MainActor [weak self] in
+          self?.bind(expression, to: sink, cancelWhen: shouldCancel)
+        }
+      }
+    }
+    guard !shouldCancel() else { return }
+    let latestValue = withObservationTracking(expression, onChange: rebind)
+    sink(latestValue)
+  }
 }

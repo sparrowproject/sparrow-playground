@@ -566,17 +566,16 @@ open class CoreView {
     _ expression: @MainActor @escaping () -> Value,
     to member: Member,
     cancellable: Bool = true,
-  ) where Member: ReferenceWritableKeyPath<SelfType, Value> {
-    // TODO: Refactor `onChange` to have a mode where it synchronously applies the current
-    // state, and only queues up work for future changes.
-    (self as! SelfType)[keyPath: member] = expression()
-    onChange(
-      of: expression,
-      perform: { [weak self] latestValue in
+  ) where Member: ReferenceWritableKeyPath<SelfType, Value>, SelfType: AnyObject {
+    context.scheduler.bind(
+      expression,
+      to: { [weak self] latestValue in
         guard let self else { return }
         (self as! SelfType)[keyPath: member] = latestValue
       },
-      cancellable: cancellable,
+      cancelWhen: { [weak self, cancellationToken] in
+        self == nil || (cancellable && cancellationToken.isCancelled)
+      }
     )
   }
 
