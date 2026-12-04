@@ -762,7 +762,7 @@ open class CoreView {
 
       #elseif os(Windows)
 
-      let newOffset = Vector3(x: Float(_position.x), y: Float(_position.y), z: 0)
+      let newOffset = Vector3(x: Float(_frame.origin.x), y: Float(_frame.origin.y), z: 0)
       if let animation {
         try! visual.startAnimation(
           "Offset",
@@ -773,7 +773,7 @@ open class CoreView {
         visual.offset = newOffset
       }
 
-      let newSize = Vector2(x: Float(_size.width), y: Float(_size.height))
+      let newSize = Vector2(x: Float(_frame.size.width), y: Float(_frame.size.height))
       if let animation {
         try! visual.startAnimation(
           "Size",
