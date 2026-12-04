@@ -476,7 +476,6 @@ open class CoreView {
 
     bind({ [state] in state.effectiveFrame }, to: \CoreView._frame)
 
-    bind({ [state] in state.effectiveSubviews }, to: \CoreView._subviews)
     bind({ [state] in state.mask() }, to: \CoreView._mask)
     bind({ [state] in state.opacity() }, to: \CoreView._opacity)
     bind({ [state] in state.scale() }, to: \CoreView._scale)
@@ -486,6 +485,9 @@ open class CoreView {
     bind({ [state] in state.allowsHitTesting() }, to: \CoreView._allowsHitTesting)
     bind({ [state] in state.acceptsFocus() }, to: \CoreView._acceptsFocus)
     bind({ [state] in state.cursor() }, to: \CoreView._cursor)
+
+    // Do this last given its side-effects.
+    bind({ [state] in state.effectiveSubviews }, to: \CoreView._subviews)
   }
 
   public func hitTest(at location: CGPoint, matchingAnyOf properties: HitTestProperty) -> CoreView? {
