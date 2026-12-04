@@ -737,6 +737,7 @@ open class CoreView {
       guard _frame != oldValue else { return }
 
       #if os(macOS)
+
       let position = CGPoint(
         x: _frame.origin.x + _frame.width * layer.anchorPoint.x,
         y: _frame.origin.y + _frame.height * layer.anchorPoint.y,
@@ -758,9 +759,50 @@ open class CoreView {
 
       layer.bounds.size = _frame.size
       layer.position = position
+
       #elseif os(Windows)
 
-      // XXX
+      let newOffset = Vector3(x: Float(_position.x), y: Float(_position.y), z: 0)
+      if let animation {
+        try! visual.startAnimation(
+          "Offset",
+          animation.toCompositionAnimation(withTargetValue: newOffset, compositor: context.compositor),
+          animation.toAnimationController(compositor: context.compositor),
+        )
+      } else {
+        visual.offset = newOffset
+      }
+
+      let newSize = Vector2(x: Float(_size.width), y: Float(_size.height))
+      if let animation {
+        try! visual.startAnimation(
+          "Size",
+          animation.toCompositionAnimation(withTargetValue: newSize, compositor: context.compositor),
+          animation.toAnimationController(compositor: context.compositor),
+        )
+        try! contentVisual?.startAnimation(
+          "Size",
+          animation.toCompositionAnimation(withTargetValue: newSize, compositor: context.compositor),
+          animation.toAnimationController(compositor: context.compositor),
+        )
+        try! contentVisualSurface?.startAnimation(
+          "SourceSize",
+          animation.toCompositionAnimation(withTargetValue: newSize, compositor: context.compositor),
+          animation.toAnimationController(compositor: context.compositor),
+        )
+        try! maskVisualSurface?.startAnimation(
+          "SourceSize",
+          animation.toCompositionAnimation(withTargetValue: newSize, compositor: context.compositor),
+          animation.toAnimationController(compositor: context.compositor),
+        )
+      } else {
+        visual.size = newSize
+        contentVisual?.size = newSize
+        contentVisualSurface?.sourceSize = newSize
+        maskVisualSurface?.sourceSize = newSize
+      }
+      // TODO: Also need to animate this?
+      visual.centerPoint = Vector3(x: newSize.x / 2, y: newSize.y / 2, z: 0)
 
       #endif
 
@@ -769,111 +811,6 @@ open class CoreView {
       }
     }
   }
-
-  /*
-  private var _position: CGPoint = .zero {
-    didSet {
-      guard _position != oldValue else { return }
-
-      print(">>> \(ObjectIdentifier(self)): didSet _position: \(_position), from: \(oldValue), with animation: \(animation != nil)")
-
-      #if os(macOS)
-      // CALayer.position is relative to CALayer.anchorPoint, but _position is relative
-      // to the top-left origin of the frame.
-      let offsetX = _position.x - layer.frame.origin.x
-      let offsetY = _position.y - layer.frame.origin.y
-
-      let position = CGPoint(x: layer.position.x + offsetX, y: layer.position.y + offsetY)
-
-      if let animation {
-        layer.add(with(animation.toBasicAnimation()) {
-          $0.fromValue = layer.presentation()?.position ?? oldValue
-          $0.toValue = position
-          $0.keyPath = "position"
-        }, forKey: "position")
-      }
-      layer.position = position
-      #elseif os(Windows)
-      let newValue = Vector3(x: Float(_position.x), y: Float(_position.y), z: 0)
-      if let animation {
-        try! visual.startAnimation(
-          "Offset",
-          animation.toCompositionAnimation(withTargetValue: newValue, compositor: context.compositor),
-          animation.toAnimationController(compositor: context.compositor),
-        )
-      } else {
-        visual.offset = newValue
-      }
-      #endif
-    }
-  }
-
-  // Would be nice for this to be private?
-  private var _size: CGSize = .zero {
-    didSet {
-      guard _size != oldValue else { return }
-
-      print(">>> \(ObjectIdentifier(self)): didSet _size: \(_size), from: \(oldValue), with animation: \(animation != nil)")
-
-      #if os(macOS)
-      let position = CGPoint(
-        x: layer.position.x + (_size.width - oldValue.width) * layer.anchorPoint.x,
-        y: layer.position.y + (_size.height - oldValue.height) * layer.anchorPoint.y,
-      )
-
-      if let animation {
-        layer.add(with(animation.toBasicAnimation()) {
-          $0.fromValue = layer.presentation()?.bounds.size ?? layer.bounds.size
-          $0.toValue = _size
-          $0.keyPath = "bounds.size"
-        }, forKey: "bounds.size")
-
-        layer.add(with(animation.toBasicAnimation()) {
-          $0.fromValue = layer.presentation()?.position ?? layer.position
-          $0.toValue = position
-          $0.keyPath = "position"
-        }, forKey: "position")
-      }
-
-      layer.bounds.size = _size
-      layer.position = position
-      #elseif os(Windows)
-      let newValue = Vector2(x: Float(_size.width), y: Float(_size.height))
-      if let animation {
-        try! visual.startAnimation(
-          "Size",
-          animation.toCompositionAnimation(withTargetValue: newValue, compositor: context.compositor),
-          animation.toAnimationController(compositor: context.compositor),
-        )
-        try! contentVisual?.startAnimation(
-          "Size",
-          animation.toCompositionAnimation(withTargetValue: newValue, compositor: context.compositor),
-          animation.toAnimationController(compositor: context.compositor),
-        )
-        try! contentVisualSurface?.startAnimation(
-          "SourceSize",
-          animation.toCompositionAnimation(withTargetValue: newValue, compositor: context.compositor),
-          animation.toAnimationController(compositor: context.compositor),
-        )
-        try! maskVisualSurface?.startAnimation(
-          "SourceSize",
-          animation.toCompositionAnimation(withTargetValue: newValue, compositor: context.compositor),
-          animation.toAnimationController(compositor: context.compositor),
-        )
-      } else {
-        visual.size = newValue
-        contentVisual?.size = newValue
-        contentVisualSurface?.sourceSize = newValue
-        maskVisualSurface?.sourceSize = newValue
-      }
-      // TODO: Also need to animate this?
-      visual.centerPoint = Vector3(x: newValue.x / 2, y: newValue.y / 2, z: 0)
-      #endif
-
-      sizeChanged(value: _size)
-    }
-  }
-  */
 
   private var _availableSize: CGSize = .zero {
     didSet {
