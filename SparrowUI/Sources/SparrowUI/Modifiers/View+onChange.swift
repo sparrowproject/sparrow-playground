@@ -22,6 +22,6 @@ extension _OnChangeModifier: ViewModifier {
 
 extension _OnChangeModifier: PrimitiveViewModifier {
   func apply(to view: CoreView) {
-    view.onChange(of: expression, perform: work, cancellable: false)
+    view.onChange(of: expression, perform: work)
   }
 }

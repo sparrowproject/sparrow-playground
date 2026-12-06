@@ -133,6 +133,8 @@ public final class CoreEmbeddedView: CoreView {
   }
 
   private let embeddedViewToken: CoreViewContext.EmbeddedViewToken
+  private let makePlatformView: (CoreView) -> PlatformView
+  private let tearDownPlatformView: (PlatformView) -> Void
 
   private(set) lazy var platformView: PlatformView = {
     let view = makePlatformView(self)
@@ -143,17 +145,11 @@ public final class CoreEmbeddedView: CoreView {
     setUpObservers()
     return view
   }()
-  private let makePlatformView: (CoreView) -> PlatformView
-  private let tearDownPlatformView: (PlatformView) -> Void
 
   private func setUpObservers() {
-    onChange(
-      of: { [state] in state.effectiveVisible },
-      perform: { [weak self] in
-        self?.updateVisibility(visible: $0)
-      },
-      cancellable: false,
-    )
+    observeVisibility { [weak self] in
+      self?.updateVisibility(visible: $0)
+    }
   }
 
   private func updateVisibility(visible: Bool) {

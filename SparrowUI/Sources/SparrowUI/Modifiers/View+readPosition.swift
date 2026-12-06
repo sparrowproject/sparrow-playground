@@ -25,7 +25,7 @@ extension _ReadPositionModifier: ViewModifier {
 extension _ReadPositionModifier: PrimitiveViewModifier {
   func apply(to view: CoreView) {
     let getter = view.globalPositionGetter
-    view.onChange(of: getter, perform: callback, cancellable: false)
+    view.onChange(of: getter, perform: callback)
   }
 }
 

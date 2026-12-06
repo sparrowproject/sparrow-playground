@@ -47,7 +47,6 @@ extension _PopoverModifier: PrimitiveViewModifier {
           hideIfNeeded(anchorView: view)
         }
       },
-      cancellable: false,
     )
   }
 

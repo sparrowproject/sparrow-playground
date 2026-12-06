@@ -26,6 +26,8 @@ open class CoreView {
   @MainActor deinit {
     // print(">>> destroying CoreView @ \(id)")
 
+    cancellationToken.isCancelled = true
+
     subviews = { [] } // Break cycles. TODO: Investigate if there is a better approach!
 
     #if os(Windows)
@@ -488,6 +490,10 @@ open class CoreView {
 
     // Do this last given its side-effects.
     bind({ [state] in state.effectiveSubviews }, to: \CoreView._subviews)
+
+    for onChangeRegistration in onChangeRegistrations {
+      onChangeRegistration.engage(scheduler: context.scheduler, cancellationToken: cancellationToken)
+    }
   }
 
   public func hitTest(at location: CGPoint, matchingAnyOf properties: HitTestProperty) -> CoreView? {
@@ -545,17 +551,14 @@ open class CoreView {
     visibilityObservers.append(observer)
   }
 
+  /// Observe changes to `expression` and invoke `work` with the latest value. Active
+  /// only while this view is visible.
   public func onChange<Value>(
     of expression: @MainActor @escaping () -> Value,
     perform work: @MainActor @escaping (Value) -> Void,
-    cancellable: Bool,
   ) {
-    context.scheduler.onChange(
-      of: expression,
-      perform: work,
-      cancelWhen: { [weak self, cancellationToken] in
-        self == nil || (cancellable && cancellationToken.isCancelled)
-      }
+    onChangeRegistrations.append(
+      OnChangeRegistrationImpl(expression: expression, work: work)
     )
   }
 
@@ -620,11 +623,6 @@ open class CoreView {
   func contentBrush() -> CompositionBrush? { nil }
   #endif
 
-  @MainActor
-  private final class CancellationToken {
-    var isCancelled = false
-  }
-
   private enum KeyedAnimation: Hashable {
     case size
   }
@@ -634,6 +632,7 @@ open class CoreView {
   private var sizeObservers = [(CGSize) -> Void]()
   private var availableSizeObservers = [(CGSize) -> Void]()
   private var visibilityObservers = [(Bool) -> Void]()
+  private var onChangeRegistrations = [OnChangeRegistration]()
 
   #if os(Windows)
   private var contentVisual: SpriteVisual?
@@ -1066,5 +1065,24 @@ extension CoreView {
       height: screenBottomRight.y - screenTopLeft.y,
     )
     #endif
+  }
+}
+
+@MainActor
+private final class CancellationToken {
+  var isCancelled = false
+}
+
+@MainActor
+private protocol OnChangeRegistration {
+  func engage(scheduler: CoreScheduler, cancellationToken: CancellationToken)
+}
+
+private struct OnChangeRegistrationImpl<Value>: OnChangeRegistration {
+  let expression: @MainActor () -> Value
+  let work: @MainActor (Value) -> Void
+
+  func engage(scheduler: CoreScheduler, cancellationToken: CancellationToken) {
+    scheduler.onChange(of: expression, perform: work, cancelWhen: { cancellationToken.isCancelled })
   }
 }

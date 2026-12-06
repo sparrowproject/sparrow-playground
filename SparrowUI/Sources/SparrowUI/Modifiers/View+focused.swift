@@ -34,7 +34,6 @@ extension _FocusedModifier: PrimitiveViewModifier {
           view.context.focusedView = focusableView
         }
       },
-      cancellable: false,
     )
 
     view.onChange(
@@ -58,7 +57,6 @@ extension _FocusedModifier: PrimitiveViewModifier {
           focusedView = focusedView?.superview
         }
       },
-      cancellable: false,
     )
   }
 }

@@ -20,6 +20,6 @@ extension _ReadColorSchemeModifier: ViewModifier {
 extension _ReadColorSchemeModifier: PrimitiveViewModifier {
   func apply(to view: CoreView) {
     let context = view.context // Avoid retaining `view` in these closures.
-    view.onChange(of: { context.colorScheme }, perform: { value.set($0) }, cancellable: false)
+    view.onChange(of: { context.colorScheme }, perform: { value.set($0) })
   }
 }
