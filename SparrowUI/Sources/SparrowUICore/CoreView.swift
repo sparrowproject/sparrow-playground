@@ -717,6 +717,12 @@ open class CoreView {
 
           maskBrush.source = try! context.compositor.createSurfaceBrush(contentVisualSurface)
         }
+
+        // Make sure sizes are initialized.
+        let size = visual.size
+        contentVisual?.size = size
+        contentVisualSurface?.sourceSize = size
+        maskVisualSurface.sourceSize = size
       } else {
         visual.brush = contentBrush()
 
