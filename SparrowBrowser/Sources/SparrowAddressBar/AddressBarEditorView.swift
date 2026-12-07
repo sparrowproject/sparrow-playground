@@ -67,9 +67,7 @@ public struct AddressBarEditorView: View {
       }
     }
     .onChange(of: computeLayout()) { layout in
-      withAnimation {
-        self.layout = layout
-      }
+      self.layout = layout
     }
     .onAppear {
       // TODO: Can we avoid this Task somehow?
