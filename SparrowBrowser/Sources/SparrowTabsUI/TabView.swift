@@ -168,7 +168,7 @@ public struct TabView: View {
 
   private func titleWidth(geom: GeometryProxy) -> CGFloat {
     let baseWidth = geom.width - Metrics.iconSize - Metrics.intraContentPadding
-    return if !options().contains(.noCloseButton), viewModel.isHovered {
+    return if !options().contains(.noCloseButton), !viewModel.isPinned, viewModel.isHovered {
       baseWidth - Metrics.closeButtonSize - Metrics.intraContentPadding
     } else {
       baseWidth
