@@ -335,6 +335,13 @@ final class DefaultTabSystem: TabSystem {
 
   private func handleLiveTabsManagerAction(_ action: LiveTabsManager.Action) {
     switch action {
+    case .close(let tabID):
+      delegate?.closeTab(tabID: tabID) {
+        if $0 == .continue {
+          remove(tab: tabID)
+        }
+      }
+
     case .createNewTabWithContent(let webContent, let modifierFlags, let openerTabID):
       handleCreateNewTab(
         withWebContent: webContent,

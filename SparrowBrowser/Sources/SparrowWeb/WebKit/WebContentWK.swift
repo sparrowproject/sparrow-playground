@@ -373,6 +373,11 @@ extension WebContentWK: WKUIDelegate {
     action(.createdNew(webContent, modifierFlags: navigationAction.modifierFlags))
     return webContent.webView
   }
+
+  func webViewDidClose(_ webView: WKWebView) {
+    print(">>> webViewDidClose")
+    action?(.close)
+  }
 }
 
 extension WebContentWK {

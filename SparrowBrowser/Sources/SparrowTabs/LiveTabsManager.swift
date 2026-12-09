@@ -7,6 +7,7 @@ typealias LiveTabsManagerDependencies
 @MainActor
 final class LiveTabsManager {
   enum Action {
+    case close(TabID)
     case createNewTabWithContent(WebContent, modifierFlags: Keystroke.ModifierFlags, requestingTab: TabID)
     case startDownload(WebDownload, requestingTab: TabID)
   }
@@ -54,6 +55,8 @@ final class LiveTabsManager {
 
   private func handleWebContentAction(_ action: WebContentAction, tabID: TabID) {
     switch action {
+    case .close:
+      self.action?(.close(tabID))
     case .createdNew(let webContent, let modifierFlags):
       self.action?(.createNewTabWithContent(webContent, modifierFlags: modifierFlags, requestingTab: tabID))
     case .downloadStarting(let webDownload):

@@ -18,6 +18,12 @@ final class ProfileTabSystemDelegate: TabSystemDelegate {
     self.dependencies = dependencies
   }
 
+  func closeTab(tabID _: TabID, completion: (TabSystemClosePolicy) -> Void) {
+    withAnimation {
+      completion(.continue)
+    }
+  }
+
   func newTabRequested(byTab: TabID, modifierFlags: Keystroke.ModifierFlags, completion: (TabSystemNewTabPolicy) -> Void) {
     if modifierFlags.contains(.shift) {
       completion(.continueWithGroup(TabGroupID.newSpace()))
