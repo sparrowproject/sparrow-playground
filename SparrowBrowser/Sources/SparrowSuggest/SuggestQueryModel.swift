@@ -26,7 +26,8 @@ extension SuggestQueryModel {
   public func transitionalModel(from previous: SuggestQueryModel?) -> SuggestQueryModel {
     guard let previous, status != .done else { return self }
 
-    guard input.hasPrefix(previous.input) else { return self }
+    // Only if they appear related...
+    guard input.hasPrefix(previous.input) || previous.input.hasPrefix(input) else { return self }
 
     // This solution is dependent on the implementation of `MergedSuggestQuery`.
 

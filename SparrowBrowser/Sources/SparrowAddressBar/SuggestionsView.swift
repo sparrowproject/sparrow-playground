@@ -45,9 +45,7 @@ struct SuggestionsView: View {
     }
     .height(layout.height)
     .onChange(of: computeLayout()) { layout in
-      withAnimation {
-        self.layout = layout
-      }
+      self.layout = layout
     }
   }
 
