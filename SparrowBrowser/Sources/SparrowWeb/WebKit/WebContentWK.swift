@@ -267,6 +267,15 @@ extension WebContentWK: WKNavigationDelegate {
       )
     }
   }
+
+  @objc(_webView:contextMenuDidCreateDownload:)
+  func _webView(
+      _ webView: WKWebView,
+      contextMenuDidCreateDownload download: WKDownload
+  ) {
+    print(">>> contextMenuDidCreateDownload")
+    action?(.downloadStarting(WebDownloadWK(download: download)))
+  }
 }
 
 extension WebContentWK: WKUIDelegate {
