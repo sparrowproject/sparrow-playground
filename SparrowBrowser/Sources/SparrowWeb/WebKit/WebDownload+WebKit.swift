@@ -2,7 +2,7 @@
 import Combine
 import WebKit
 
-final class WebDownloadWK: NSObject, WebDownload {
+final class WrappedDownload: NSObject, WebDownload {
   init(download: WKDownload) {
     self.download = download
     super.init()
@@ -23,7 +23,6 @@ final class WebDownloadWK: NSObject, WebDownload {
   }
 
   private let download: WKDownload
-  private var destinationDecisionCompletion: (@MainActor @Sendable (URL?) -> Void)?
   private var bag = Set<AnyCancellable>()
 
   private func setUpObservers() {
@@ -44,7 +43,7 @@ final class WebDownloadWK: NSObject, WebDownload {
   }
 }
 
-extension WebDownloadWK: WKDownloadDelegate {
+extension WrappedDownload: WKDownloadDelegate {
   func download(
     _ download: WKDownload,
     decideDestinationUsing response: URLResponse,
@@ -55,6 +54,7 @@ extension WebDownloadWK: WKDownloadDelegate {
 
     let fileLocation: URL
     do {
+      // TODO: Call this on a background thread instead!
       fileLocation = try buildFileLocation(using: suggestedFilename)
     } catch {
       completionHandler(nil)
@@ -83,7 +83,52 @@ extension WebDownloadWK: WKDownloadDelegate {
   }
 }
 
-// TODO: Call this on a background thread instead!
+final class DataDownload: WebDownload {
+  init(
+    data: Data,
+    suggestedFilename: String,
+    sourceURL: URL,
+  ) {
+    model.totalBytesToReceive = Int64(data.count)
+    model.status = .downloading
+
+    let complete = { @MainActor [weak self] (fileLocation: URL?) in
+      guard let self else { return }
+      guard model.status == .downloading else { return }
+
+      if let fileLocation {
+        model.fileLocation = fileLocation
+        model.status = .completed
+        model.bytesReceived = Int64(data.count)
+      } else {
+        model.status = .failed
+      }
+    }
+
+    DispatchQueue.global().async {
+      do {
+        let url = try writeDataToDownloadsFile(data: data, suggestedFilename: suggestedFilename)
+        Task { @MainActor in
+          complete(url)
+        }
+      } catch {
+        print(">>> writing data to downloads file failed, error: \(error)")
+        Task { @MainActor in
+          complete(nil)
+        }
+      }
+    }
+  }
+
+  let model = WebDownloadModel()
+
+  func cancel() {
+    guard model.status != .completed else { return }
+
+    model.status = .cancelled
+  }
+}
+
 private func buildFileLocation(using suggestedFilename: String) throws -> URL {
   let fileManager = FileManager.default
   let downloadsURL = try fileManager.url(
@@ -108,6 +153,12 @@ private func buildFileLocation(using suggestedFilename: String) throws -> URL {
   }
 
   return result
+}
+
+private func writeDataToDownloadsFile(data: Data, suggestedFilename: String) throws -> URL {
+  let url = try buildFileLocation(using: suggestedFilename)
+  try data.write(to: url)
+  return url
 }
 
 #endif

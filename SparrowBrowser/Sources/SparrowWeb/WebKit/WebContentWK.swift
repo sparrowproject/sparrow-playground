@@ -238,7 +238,7 @@ extension WebContentWK: WKNavigationDelegate {
     didBecome download: WKDownload
   ) {
     print(">>> navigationResponse didBecome download")
-    action?(.downloadStarting(WebDownloadWK(download: download)))
+    action?(.downloadStarting(WrappedDownload(download: download)))
   }
 
   func webView(
@@ -247,7 +247,7 @@ extension WebContentWK: WKNavigationDelegate {
     didBecome download: WKDownload
   ) {
     print(">>> navigationAction didBecome download")
-    action?(.downloadStarting(WebDownloadWK(download: download)))
+    action?(.downloadStarting(WrappedDownload(download: download)))
   }
 
   // This private selector is implemented so we can learn when the URL of the
@@ -274,7 +274,7 @@ extension WebContentWK: WKNavigationDelegate {
       contextMenuDidCreateDownload download: WKDownload
   ) {
     print(">>> contextMenuDidCreateDownload")
-    action?(.downloadStarting(WebDownloadWK(download: download)))
+    action?(.downloadStarting(WrappedDownload(download: download)))
   }
 }
 
@@ -386,6 +386,22 @@ extension WebContentWK: WKUIDelegate {
   func webViewDidClose(_ webView: WKWebView) {
     print(">>> webViewDidClose")
     action?(.close)
+  }
+
+  @objc(_webView:saveDataToFile:suggestedFilename:mimeType:originatingURL:)
+  func webView(
+    _ webView: WKWebView,
+    saveDataToFile data: Data,
+    suggestedFilename: String,
+    mimeType _: String,
+    originatingURL: URL
+  ) {
+    print(">>> saveDataToFile")
+    action?(.downloadStarting(DataDownload(
+      data: data,
+      suggestedFilename: suggestedFilename,
+      sourceURL: originatingURL,
+    )))
   }
 }
 
