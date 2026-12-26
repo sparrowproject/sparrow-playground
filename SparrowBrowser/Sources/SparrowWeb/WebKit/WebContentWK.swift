@@ -105,6 +105,7 @@ final class WebContentWK: NSObject, WebContent {
     )
   }
 
+  private static let externalURLHandler = ExternalURLHandler()
   private var bag = Set<AnyCancellable>()
   private let dependencies: Dependencies
 
@@ -167,6 +168,27 @@ extension WebContentWK: WKNavigationDelegate {
     // Make sure downloads are not interfered with.
     guard !navigationAction.shouldPerformDownload else {
       decisionHandler(.download)
+      return
+    }
+
+    if
+      let url = navigationAction.request.url,
+      Self.externalURLHandler.shouldIntercept(url)
+    {
+      let origin = navigationAction.sourceFrame.securityOrigin
+      let window = webView.window
+
+      // TODO: This should be handled by sending up an action instead.
+
+      Task { @MainActor in
+        await Self.externalURLHandler.open(
+          url,
+          from: origin,
+          in: window
+        )
+      }
+
+      decisionHandler(.cancel)
       return
     }
 
